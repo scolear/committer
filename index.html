@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Commitment — seal a prediction</title>
+<style>
+  :root{
+    --bg:#eef0ec;
+    --paper:#fbfbf9;
+    --paper-2:#f4f5f1;
+    --ink:#16191c;
+    --muted:#6a7177;
+    --line:#dcded8;
+    --line-strong:#c4c7bf;
+    --seal:#8c2f1f;
+    --seal-soft:#f0e2de;
+    --ok:#1d6b4c;
+    --ok-soft:#e2efe8;
+    --bad:#a8261b;
+    --bad-soft:#f4e2df;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+    --sans:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+    --r:10px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--sans);
+    line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+    padding:32px 18px 64px;
+  }
+  .wrap{max-width:680px;margin:0 auto}
+
+  header{margin-bottom:26px}
+  .eyebrow{
+    font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--seal);margin:0 0 8px;
+  }
+  h1{font-size:30px;line-height:1.1;margin:0 0 10px;font-weight:600;letter-spacing:-.01em}
+  .lede{margin:0;color:var(--muted);font-size:15px;max-width:54ch}
+  .local{
+    display:inline-flex;align-items:center;gap:7px;margin-top:14px;
+    font-family:var(--mono);font-size:11.5px;color:var(--muted);
+    border:1px solid var(--line);border-radius:999px;padding:5px 11px;background:var(--paper);
+  }
+  .local .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+
+  .tabs{display:flex;gap:4px;margin:28px 0 0;border-bottom:1px solid var(--line)}
+  .tab{
+    appearance:none;border:0;background:none;cursor:pointer;
+    font-family:var(--sans);font-size:14px;font-weight:500;color:var(--muted);
+    padding:11px 14px;border-bottom:2px solid transparent;margin-bottom:-1px;
+  }
+  .tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--seal)}
+  .tab:focus-visible{outline:2px solid var(--seal);outline-offset:2px;border-radius:6px}
+
+  .panel{padding-top:24px}
+  .panel[hidden]{display:none}
+
+  label.field{display:block;font-size:13px;font-weight:500;margin:0 0 7px}
+  label.field .hint{font-weight:400;color:var(--muted)}
+  textarea,input[type=text]{
+    width:100%;font-family:var(--mono);font-size:14px;color:var(--ink);
+    background:var(--paper);border:1px solid var(--line-strong);border-radius:var(--r);
+    padding:12px 13px;resize:vertical;line-height:1.5;
+  }
+  textarea{min-height:92px}
+  textarea:focus,input[type=text]:focus{outline:2px solid var(--seal);outline-offset:1px;border-color:var(--seal)}
+  .gap{margin-top:18px}
+
+  .btn{
+    appearance:none;cursor:pointer;font-family:var(--sans);font-size:14.5px;font-weight:550;
+    color:#fff;background:var(--seal);border:1px solid var(--seal);border-radius:var(--r);
+    padding:11px 20px;margin-top:18px;
+  }
+  .btn:hover{background:#7a281a}
+  .btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  .btn[disabled]{opacity:.5;cursor:not-allowed}
+
+  /* sealed record */
+  .record{margin-top:26px}
+  .record[hidden]{display:none}
+  .seal-row{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+  .seal{flex:0 0 auto;width:56px;height:56px;color:var(--seal)}
+  @media (prefers-reduced-motion:no-preference){
+    .seal-row.stamp .seal{animation:stamp .45s cubic-bezier(.2,1.3,.5,1) both}
+  }
+  @keyframes stamp{0%{transform:scale(1.9) rotate(-9deg);opacity:0}60%{opacity:1}100%{transform:scale(1) rotate(0);opacity:1}}
+  .seal-meta .seal-title{font-weight:600;font-size:15px}
+  .seal-meta .seal-time{font-family:var(--mono);font-size:12px;color:var(--muted)}
+
+  .out{
+    background:var(--paper);border:1px solid var(--line);border-radius:var(--r);
+    padding:14px 15px;margin-top:14px;
+  }
+  .out.publish{border-color:var(--seal);background:var(--seal-soft)}
+  .out .ohead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px}
+  .out .olabel{font-size:12px;font-weight:600;letter-spacing:.02em}
+  .out .otag{font-family:var(--mono);font-size:11px;color:var(--muted)}
+  .out.publish .otag{color:var(--seal)}
+  .val{font-family:var(--mono);font-size:13px;word-break:break-all;line-height:1.65;color:var(--ink)}
+  .copy{
+    appearance:none;cursor:pointer;font-family:var(--mono);font-size:11px;
+    background:var(--paper-2);border:1px solid var(--line-strong);border-radius:7px;
+    padding:4px 9px;color:var(--muted);white-space:nowrap;
+  }
+  .copy:hover{color:var(--ink);border-color:var(--muted)}
+  .copy:focus-visible{outline:2px solid var(--seal);outline-offset:1px}
+
+  .note{font-size:12.5px;color:var(--muted);margin-top:18px;padding-left:13px;border-left:2px solid var(--line-strong)}
+  .note b{color:var(--ink);font-weight:600}
+
+  /* verify result */
+  .result{margin-top:22px;border-radius:var(--r);padding:16px 17px;border:1px solid var(--line)}
+  .result[hidden]{display:none}
+  .result.match{background:var(--ok-soft);border-color:var(--ok)}
+  .result.miss{background:var(--bad-soft);border-color:var(--bad)}
+  .result .rtitle{font-weight:600;font-size:16px;display:flex;align-items:center;gap:9px}
+  .result.match .rtitle{color:var(--ok)}
+  .result.miss .rtitle{color:var(--bad)}
+  .result .rbody{font-size:13.5px;color:var(--ink);margin-top:7px}
+  .result .rhash{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:10px;word-break:break-all}
+  .err{color:var(--bad);font-size:13px;margin-top:12px}
+  .err[hidden]{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">salted hash commitment</p>
+    <h1>Seal a prediction</h1>
+    <p class="lede">Lock in a statement now without revealing it. Publish the commitment hash today; reveal the statement and salt whenever you choose. Anyone can then check they match — and that you couldn't have changed your answer.</p>
+    <span class="local"><span class="dot"></span> runs entirely in your browser · nothing is sent anywhere</span>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Mode">
+    <button class="tab" id="tab-seal" role="tab" aria-selected="true" aria-controls="panel-seal">Seal</button>
+    <button class="tab" id="tab-open" role="tab" aria-selected="false" aria-controls="panel-open">Open &amp; verify</button>
+  </div>
+
+  <!-- SEAL -->
+  <section class="panel" id="panel-seal" role="tabpanel" aria-labelledby="tab-seal">
+    <label class="field" for="seal-text">Your prediction or statement <span class="hint">— exactly as written, whitespace included</span></label>
+    <textarea id="seal-text" placeholder="e.g. The interest rate will be cut at the next meeting."></textarea>
+    <button class="btn" id="seal-btn">Seal it</button>
+
+    <div class="record" id="record" hidden>
+      <div class="seal-row" id="seal-row">
+        <svg class="seal" viewBox="0 0 100 100" aria-hidden="true">
+          <path id="sealgear" fill="currentColor"></path>
+          <circle cx="50" cy="50" r="30" fill="none" stroke="#fff" stroke-width="1.5" opacity="0.55"/>
+          <path d="M38 51 L46 60 L63 41" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div class="seal-meta">
+          <div class="seal-title">Sealed</div>
+          <div class="seal-time" id="seal-time"></div>
+        </div>
+      </div>
+
+      <div class="out publish">
+        <div class="ohead"><span class="olabel">Commitment hash (H)</span><span class="otag">publish this now</span></div>
+        <div class="val" id="out-h"></div>
+        <div style="margin-top:10px"><button class="copy" data-copy="out-h">copy H</button></div>
+      </div>
+
+      <div class="out">
+        <div class="ohead"><span class="olabel">Salt</span><span class="otag">keep secret until reveal</span></div>
+        <div class="val" id="out-salt"></div>
+        <div style="margin-top:10px"><button class="copy" data-copy="out-salt">copy salt</button></div>
+      </div>
+
+      <div class="out">
+        <div class="ohead"><span class="olabel">Reveal record</span><span class="otag">save privately — your full opening</span></div>
+        <div class="val" id="out-record"></div>
+        <div style="margin-top:10px"><button class="copy" data-copy="out-record">copy record</button></div>
+      </div>
+
+      <p class="note">Publish <b>H</b> somewhere public and timestamped — a post, or anchored to a blockchain (e.g. OpenTimestamps) — so the <i>date</i> is provable too. Keep the statement and salt private until you're ready. To reveal, share both and let anyone verify here.</p>
+    </div>
+  </section>
+
+  <!-- OPEN -->
+  <section class="panel" id="panel-open" role="tabpanel" aria-labelledby="tab-open" hidden>
+    <label class="field" for="v-text">Revealed statement</label>
+    <textarea id="v-text" placeholder="The statement that was sealed, character-for-character."></textarea>
+
+    <label class="field gap" for="v-salt">Salt <span class="hint">— 64 hex characters</span></label>
+    <input type="text" id="v-salt" placeholder="e.g. 9af3...c10b" spellcheck="false">
+
+    <label class="field gap" for="v-h">Commitment hash to check (H)</label>
+    <input type="text" id="v-h" placeholder="the published 64-character hash" spellcheck="false">
+
+    <button class="btn" id="v-btn">Verify</button>
+    <p class="err" id="v-err" hidden></p>
+
+    <div class="result" id="v-result" hidden>
+      <div class="rtitle" id="v-rtitle"></div>
+      <div class="rbody" id="v-rbody"></div>
+      <div class="rhash" id="v-rhash"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+// ---- crypto core (verified against an independent SHA-256) ----
+function hexFromBytes(bytes){return [...bytes].map(b=>b.toString(16).padStart(2,'0')).join('');}
+function bytesFromHex(hex){
+  const clean=hex.trim().toLowerCase().replace(/[^0-9a-f]/g,'');
+  const out=new Uint8Array(Math.floor(clean.length/2));
+  for(let i=0;i<out.length;i++) out[i]=parseInt(clean.substr(i*2,2),16);
+  return out;
+}
+function concat(a,b){const c=new Uint8Array(a.length+b.length);c.set(a,0);c.set(b,a.length);return c;}
+async function commitHash(text,saltBytes){
+  const input=concat(new TextEncoder().encode(text),saltBytes);
+  const digest=await crypto.subtle.digest('SHA-256',input);
+  return hexFromBytes(new Uint8Array(digest));
+}
+
+// ---- seal medallion (scalloped circle, drawn once) ----
+(function(){
+  const cx=50,cy=50,rOut=46,rIn=40,teeth=24;let d="";
+  for(let i=0;i<teeth*2;i++){
+    const r=i%2===0?rOut:rIn, a=(Math.PI/teeth)*i;
+    const x=cx+r*Math.cos(a), y=cy+r*Math.sin(a);
+    d+=(i===0?"M":"L")+x.toFixed(2)+" "+y.toFixed(2)+" ";
+  }
+  d+="Z";
+  document.getElementById('sealgear').setAttribute('d',d);
+})();
+
+// ---- tabs ----
+const tabs={seal:document.getElementById('tab-seal'),open:document.getElementById('tab-open')};
+const panels={seal:document.getElementById('panel-seal'),open:document.getElementById('panel-open')};
+function select(which){
+  for(const k in tabs){
+    const on=k===which;
+    tabs[k].setAttribute('aria-selected',on);
+    panels[k].hidden=!on;
+  }
+}
+tabs.seal.onclick=()=>select('seal');
+tabs.open.onclick=()=>select('open');
+
+// ---- copy ----
+function wireCopy(){
+  document.querySelectorAll('.copy').forEach(btn=>{
+    btn.onclick=async()=>{
+      const txt=document.getElementById(btn.dataset.copy).textContent;
+      try{await navigator.clipboard.writeText(txt);}catch(e){
+        const t=document.createElement('textarea');t.value=txt;document.body.appendChild(t);t.select();
+        try{document.execCommand('copy');}catch(_){}document.body.removeChild(t);
+      }
+      const old=btn.textContent;btn.textContent='copied';setTimeout(()=>btn.textContent=old,1100);
+    };
+  });
+}
+
+// ---- seal action ----
+const sealText=document.getElementById('seal-text');
+document.getElementById('seal-btn').onclick=async()=>{
+  const text=sealText.value;
+  if(text.length===0){sealText.focus();return;}
+  const salt=crypto.getRandomValues(new Uint8Array(32));
+  const saltHex=hexFromBytes(salt);
+  const H=await commitHash(text,salt);
+  document.getElementById('out-h').textContent=H;
+  document.getElementById('out-salt').textContent=saltHex;
+  const record=JSON.stringify({statement:text,salt:saltHex,H:H,scheme:"SHA-256( utf8(statement) || salt )"},null,2);
+  document.getElementById('out-record').textContent=record;
+  document.getElementById('seal-time').textContent='local time '+new Date().toLocaleString();
+  const rec=document.getElementById('record');rec.hidden=false;
+  const row=document.getElementById('seal-row');row.classList.remove('stamp');void row.offsetWidth;row.classList.add('stamp');
+  wireCopy();
+  rec.scrollIntoView({behavior:'smooth',block:'nearest'});
+};
+
+// ---- verify action ----
+const vErr=document.getElementById('v-err'), vRes=document.getElementById('v-result');
+document.getElementById('v-btn').onclick=async()=>{
+  vErr.hidden=true;vRes.hidden=true;
+  const text=document.getElementById('v-text').value;
+  const saltRaw=document.getElementById('v-salt').value;
+  const Hgiven=document.getElementById('v-h').value.trim().toLowerCase().replace(/[^0-9a-f]/g,'');
+  const saltClean=saltRaw.trim().toLowerCase().replace(/[^0-9a-f]/g,'');
+  if(saltClean.length!==64){vErr.textContent='The salt should be 64 hex characters (32 bytes). Check you pasted all of it.';vErr.hidden=false;return;}
+  if(Hgiven.length!==64){vErr.textContent='The commitment hash should be 64 hex characters.';vErr.hidden=false;return;}
+  const H2=await commitHash(text,bytesFromHex(saltClean));
+  const match=H2===Hgiven;
+  vRes.className='result '+(match?'match':'miss');
+  document.getElementById('v-rtitle').textContent=match?'Match — the reveal is valid':'No match';
+  document.getElementById('v-rbody').textContent=match
+    ? 'This statement and salt hash to the published commitment. Whoever posted H committed to exactly this, and could not have swapped in a different statement afterwards.'
+    : 'These inputs do not produce the published commitment. The statement, the salt, or H differs from what was sealed — even a single changed character will do this.';
+  document.getElementById('v-rhash').textContent='recomputed: '+H2;
+  vRes.hidden=false;
+  vRes.scrollIntoView({behavior:'smooth',block:'nearest'});
+};
+</script>
+</body>
+</html>
